@@ -1,0 +1,37 @@
+name: sync-upstream
+
+on:
+  # 每周二 00:00 UTC = 北京时间 每周二 08:00
+  schedule:
+    - cron: '0 0 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          repository: ${{ github.repository }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configure upstream
+        run: |
+          git remote add upstream https://github.com/hridaya423/kelvin.git
+          git fetch upstream main
+
+      - name: Merge upstream into fork
+        run: |
+          git config user.name "alearners"
+          git config user.email "alearners@users.noreply.github.com"
+          # 先尝试普通合并；冲突时以上游版本为准，避免定时任务被卡住
+          git merge --no-edit upstream/main || git merge --strategy-option theirs --no-edit upstream/main
+
+      - name: Push to fork
+        run: git push origin HEAD:main
